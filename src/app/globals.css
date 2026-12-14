@@ -2,75 +2,98 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------------------------------------------------------------- tokens */
+/* ============================================================ tokens */
 :root {
-  --canvas: #fafafa;
+  --canvas: #f7f7f8;
   --card: #ffffff;
-  --border: #e4e4e7;
-  --fg: #18181b;
-  --muted: #71717a;
-  --subtle: #f4f4f5;
-  --ring: #a1a1aa;
+  --elevated: #ffffff;
+  --line: rgba(0, 0, 0, 0.06);
+  --line-strong: rgba(0, 0, 0, 0.1);
+  --fg: #111113;
+  --muted: #6e6e76;
+  --faint: #a1a1aa;
+  --fill: rgba(0, 0, 0, 0.04);
+  --fill-strong: rgba(0, 0, 0, 0.07);
+  --ring: rgba(17, 17, 19, 0.18);
+  --glass: rgba(247, 247, 248, 0.8);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.02);
+  --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.08);
 
-  --pending-bg: #f4f4f5;
-  --pending-fg: #52525b;
-  --progress-bg: #eff6ff;
-  --progress-fg: #1d4ed8;
-  --delayed-bg: #fffbeb;
-  --delayed-fg: #b45309;
-  --delayed-border: #fde68a;
-  --overdue-fg: #b91c1c;
-  --done-bg: #ecfdf5;
-  --done-fg: #047857;
+  --blue: #2563eb;
+  --blue-soft: rgba(37, 99, 235, 0.08);
+  --amber: #c2410c;
+  --amber-ring: #d97706;
+  --amber-soft: rgba(245, 158, 11, 0.07);
+  --amber-line: rgba(245, 158, 11, 0.24);
+  --green: #059669;
+  --green-soft: rgba(16, 185, 129, 0.09);
+  --red: #dc2626;
 }
 
 .dark {
   --canvas: #09090b;
   --card: #111113;
-  --border: #27272a;
-  --fg: #fafafa;
+  --elevated: #18181b;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.13);
+  --fg: #f4f4f5;
   --muted: #a1a1aa;
-  --subtle: #18181b;
-  --ring: #52525b;
+  --faint: #63636b;
+  --fill: rgba(255, 255, 255, 0.05);
+  --fill-strong: rgba(255, 255, 255, 0.09);
+  --ring: rgba(255, 255, 255, 0.22);
+  --glass: rgba(9, 9, 11, 0.78);
+  --shadow-card: 0 0 0 rgba(0, 0, 0, 0);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
 
-  --pending-bg: #27272a;
-  --pending-fg: #d4d4d8;
-  --progress-bg: #172554;
-  --progress-fg: #93c5fd;
-  --delayed-bg: #2a1d07;
-  --delayed-fg: #fbbf24;
-  --delayed-border: #78350f;
-  --overdue-fg: #f87171;
-  --done-bg: #052e22;
-  --done-fg: #6ee7b7;
+  --blue: #60a5fa;
+  --blue-soft: rgba(96, 165, 250, 0.12);
+  --amber: #fbbf24;
+  --amber-ring: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.08);
+  --amber-line: rgba(245, 158, 11, 0.22);
+  --green: #34d399;
+  --green-soft: rgba(52, 211, 153, 0.12);
+  --red: #f87171;
 }
 
 @theme inline {
   --color-canvas: var(--canvas);
   --color-card: var(--card);
-  --color-line: var(--border);
+  --color-elevated: var(--elevated);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
-  --color-subtle: var(--subtle);
+  --color-faint: var(--faint);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
   --color-ring: var(--ring);
+  --color-glass: var(--glass);
 
-  --color-pending-bg: var(--pending-bg);
-  --color-pending-fg: var(--pending-fg);
-  --color-progress-bg: var(--progress-bg);
-  --color-progress-fg: var(--progress-fg);
-  --color-delayed-bg: var(--delayed-bg);
-  --color-delayed-fg: var(--delayed-fg);
-  --color-delayed-line: var(--delayed-border);
-  --color-overdue: var(--overdue-fg);
-  --color-done-bg: var(--done-bg);
-  --color-done-fg: var(--done-fg);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
+  --color-amber: var(--amber);
+  --color-amber-ring: var(--amber-ring);
+  --color-amber-soft: var(--amber-soft);
+  --color-amber-line: var(--amber-line);
+  --color-green: var(--green);
+  --color-green-soft: var(--green-soft);
+  --color-red: var(--red);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+/* ============================================================ base */
 html {
   color-scheme: light;
+  -webkit-text-size-adjust: 100%;
 }
 html.dark {
   color-scheme: dark;
@@ -80,7 +103,9 @@ body {
   background: var(--canvas);
   color: var(--fg);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
   -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
 }
 
 :focus-visible {
@@ -88,22 +113,44 @@ body {
   outline-offset: 2px;
 }
 
-/* ---------------------------------------------------------------- sheet motion */
+::selection {
+  background: var(--blue-soft);
+}
+
+/* Hide scrollbars on horizontal rails */
+.rail {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native date input: match the rest of the UI */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.45;
+  cursor: pointer;
+}
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+/* ============================================================ motion */
 @keyframes sheet-up {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 @keyframes sheet-down {
-  from { transform: translateY(0); }
-  to { transform: translateY(100%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 100%, 0); }
 }
-@keyframes sheet-in-right {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+@keyframes panel-in {
+  from { transform: translate3d(100%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
-@keyframes sheet-out-right {
-  from { transform: translateX(0); }
-  to { transform: translateX(100%); }
+@keyframes panel-out {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
 }
 @keyframes fade-in {
   from { opacity: 0; }
@@ -113,21 +160,55 @@ body {
   from { opacity: 1; }
   to { opacity: 0; }
 }
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-2px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes check-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.72); opacity: 0.7; }
+}
+@keyframes ring-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
 
-.sheet-overlay[data-state="open"] { animation: fade-in 180ms ease-out; }
-.sheet-overlay[data-state="closed"] { animation: fade-out 150ms ease-in; }
+.sheet-overlay[data-state="open"] { animation: fade-in 240ms var(--ease-ios); }
+.sheet-overlay[data-state="closed"] { animation: fade-out 180ms ease-in; }
 
-.sheet-content[data-state="open"] { animation: sheet-up 240ms cubic-bezier(0.32, 0.72, 0, 1); }
-.sheet-content[data-state="closed"] { animation: sheet-down 180ms ease-in; }
+.sheet-content[data-state="open"] { animation: sheet-up 420ms var(--ease-ios); }
+.sheet-content[data-state="closed"] { animation: sheet-down 240ms var(--ease-ios); }
 
 @media (min-width: 768px) {
-  .sheet-content[data-state="open"] { animation: sheet-in-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
-  .sheet-content[data-state="closed"] { animation: sheet-out-right 160ms ease-in; }
+  .sheet-content[data-state="open"] { animation: panel-in 340ms var(--ease-ios); }
+  .sheet-content[data-state="closed"] { animation: panel-out 220ms var(--ease-ios); }
 }
+
+.pop[data-state="open"] { animation: pop-in 160ms var(--ease-ios); transform-origin: var(--radix-popover-content-transform-origin); }
+
+.anim-check { animation: check-pop 320ms var(--ease-ios); }
+.anim-pulse { animation: pulse-dot 1.8s ease-in-out infinite; }
+.anim-spin-slow { animation: ring-spin 3.2s linear infinite; }
+.anim-rise { animation: rise-in 280ms var(--ease-ios) both; }
+.anim-shimmer { animation: shimmer 1.4s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet-overlay, .sheet-content { animation: none !important; }
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }
-
-/* Safe-area helper for the mobile bottom nav */
-.pb-safe { padding-bottom: env(safe-area-inset-bottom); }

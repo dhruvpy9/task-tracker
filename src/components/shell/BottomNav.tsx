@@ -16,25 +16,37 @@ export function BottomNav() {
         type="button"
         onClick={() => openNewTask()}
         aria-label="New task"
-        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-canvas shadow-[0_2px_8px_rgba(0,0,0,0.12)] active:scale-95 md:hidden"
+        className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-fg text-canvas shadow-pop transition-transform duration-200 ease-[var(--ease-ios)] active:scale-90 md:hidden"
+        style={{ bottom: "calc(env(safe-area-inset-bottom) + 76px)" }}
       >
-        <Plus className="h-6 w-6" />
+        <Plus className="h-6 w-6" strokeWidth={2.25} />
       </button>
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/95 backdrop-blur md:hidden">
-        <ul className="grid grid-cols-4">
+
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-glass pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:hidden"
+      >
+        <ul className="mx-auto grid h-[60px] max-w-md grid-cols-4">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
               <li key={href}>
                 <Link
                   href={href}
-                  className={cx(
-                    "flex h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-medium",
-                    active ? "text-fg" : "text-muted",
-                  )}
+                  aria-current={active ? "page" : undefined}
+                  className="group flex h-full flex-col items-center justify-center gap-0.5"
                 >
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
-                  {label}
+                  <span
+                    className={cx(
+                      "flex h-8 w-14 items-center justify-center rounded-full transition-[background-color,transform] duration-300 ease-[var(--ease-ios)] group-active:scale-90",
+                      active ? "bg-fill-strong text-fg" : "text-faint",
+                    )}
+                  >
+                    <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.2 : 1.8} />
+                  </span>
+                  <span className={cx("text-[10.5px] font-medium tracking-tight", active ? "text-fg" : "text-faint")}>
+                    {label}
+                  </span>
                 </Link>
               </li>
             );

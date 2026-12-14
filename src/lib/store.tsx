@@ -23,9 +23,12 @@ import type {
 } from "@/types/db";
 
 type Status = "loading" | "ready" | "error" | "no-profile";
+export type LiveState = "connecting" | "live" | "offline";
 
 interface Store {
   status: Status;
+  /** Realtime connection state, for the sync indicator. */
+  live: LiveState;
   error: string | null;
   me: Profile | null;
   profiles: Profile[];
@@ -89,6 +92,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [phases, setPhases] = useState<Phase[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+  const [live, setLive] = useState<LiveState>("connecting");
 
   // Refs so async handlers always see the latest values for rollback.
   const tasksRef = useRef(tasks);
@@ -161,6 +165,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         },
       )
       .subscribe((s) => {
+        setLive(s === "SUBSCRIBED" ? "live" : s === "CLOSED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? "offline" : "connecting");
         if (s === "SUBSCRIBED") {
           if (!first) void loadAll();
           first = false;
@@ -361,6 +366,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const phMap = new Map(phases.map((p) => [p.id, p]));
     return {
       status,
+      live,
       error,
       me,
       profiles,
@@ -380,7 +386,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissToast: () => setToast(null),
     };
   }, [
-    status, error, me, profiles, phases, tasks, toast,
+    status, live, error, me, profiles, phases, tasks, toast,
     createTask, updateTask, deleteTask, createPhase, updatePhase, deletePhase, swapPhases, moveOpenTasks,
   ]);
 

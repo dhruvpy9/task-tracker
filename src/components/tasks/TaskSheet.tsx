@@ -4,25 +4,36 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Task, TaskInsert, TaskPriority, TaskStatus, TaskUpdate } from "@/types/db";
 import { useStore } from "@/lib/store";
-import { STATUS_META, STATUS_ORDER } from "@/lib/status";
+import { formatTime, formatDay, dayOf } from "@/lib/dates";
 import { Sheet } from "@/components/ui/Sheet";
-import { Avatar, Chip } from "@/components/ui/primitives";
-import { Button, Field, Segmented, inputCls, textareaCls } from "@/components/ui/fields";
+import { Initials } from "@/components/ui/primitives";
+import { Button, ChipSelect, Field, Segmented, Toggle, inputCls, textareaCls } from "@/components/ui/fields";
 import { DelayFields } from "./DelayFields";
+import { DateChips } from "./DateChips";
+import { StatusRing } from "./StatusControl";
 
 type Mode = { kind: "edit"; task: Task } | { kind: "new"; defaults: Partial<TaskInsert> };
+
+const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
+  { value: "todo", label: "Pending" },
+  { value: "in_progress", label: "Active" },
+  { value: "delayed", label: "Delayed" },
+  { value: "completed", label: "Done" },
+];
 
 export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }) {
   const { profiles, phases, me, createTask, updateTask, deleteTask, profileById } = useStore();
   const base: Partial<Task> =
-    mode.kind === "edit" ? mode.task : { status: "todo", priority: "medium", assignee_id: me?.id ?? null, ...mode.defaults };
+    mode.kind === "edit"
+      ? mode.task
+      : { status: "todo", priority: "medium", assignee_id: me?.id ?? null, ...mode.defaults };
 
   const [title, setTitle] = useState(base.title ?? "");
   const [notes, setNotes] = useState(base.notes ?? "");
   const [status, setStatus] = useState<TaskStatus>(base.status ?? "todo");
   const [priority, setPriority] = useState<TaskPriority>(base.priority ?? "medium");
   const [assignee, setAssignee] = useState<string | null>(base.assignee_id ?? null);
-  const [phase, setPhase] = useState<string>(base.phase_id ?? "");
+  const [phase, setPhase] = useState<string | null>(base.phase_id ?? null);
   const [due, setDue] = useState(base.due_date ?? "");
   const [isToday, setIsToday] = useState(base.is_today ?? false);
   const [reason, setReason] = useState(base.status === "delayed" ? (base.delay_reason ?? "") : "");
@@ -32,6 +43,9 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
   const delayInvalid = status === "delayed" && reason.trim().length === 0;
   const valid = title.trim().length > 0 && !delayInvalid;
 
+  // Completed phases are hidden from the picker unless the task already sits in one.
+  const phaseOptions = phases.filter((p) => p.status !== "completed" || p.id === phase);
+
   const save = () => {
     if (!valid) return;
     const fields: TaskUpdate = {
@@ -40,7 +54,7 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
       status,
       priority,
       assignee_id: assignee,
-      phase_id: phase || null,
+      phase_id: phase,
       due_date: due || null,
       is_today: isToday,
       ...(status === "delayed" ? { delay_reason: reason.trim(), revised_date: revised || null } : {}),
@@ -65,11 +79,11 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
     <Sheet
       open
       onOpenChange={(o) => !o && onClose()}
-      title={mode.kind === "new" ? "New task" : "Edit task"}
+      title={mode.kind === "new" ? "New task" : "Task"}
       footer={
-        <div className="flex items-center justify-between gap-2">
-          {mode.kind === "edit" ? (
-            confirmDelete ? (
+        <div className="flex items-center gap-2">
+          {mode.kind === "edit" &&
+            (confirmDelete ? (
               <Button
                 variant="danger"
                 onClick={() => {
@@ -77,29 +91,27 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
                   onClose();
                 }}
               >
-                Confirm delete
+                Delete?
               </Button>
             ) : (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)} aria-label="Delete task">
-                <Trash2 className="h-4 w-4" />
+              <Button variant="plain" onClick={() => setConfirmDelete(true)} aria-label="Delete task" className="w-11 px-0">
+                <Trash2 className="h-[18px] w-[18px]" />
               </Button>
-            )
-          ) : (
-            <span className="hidden text-xs text-muted md:inline">⌘↵ to save</span>
+            ))}
+          {mode.kind === "new" && (
+            <span className="hidden text-[12px] text-faint md:inline">⌘↵ to save · Esc to close</span>
           )}
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button onClick={save} disabled={!valid}>
-              {mode.kind === "new" ? "Add task" : "Save"}
-            </Button>
-          </div>
+          <Button variant="ghost" onClick={onClose} className="ml-auto">
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={!valid} className="min-w-24">
+            {mode.kind === "new" ? "Add task" : "Save"}
+          </Button>
         </div>
       }
     >
       <form
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           save();
@@ -108,21 +120,30 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
         }}
       >
-        <Field label="Title">
-          <input
-            autoFocus={mode.kind === "new"}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="What needs to happen?"
-            className={inputCls}
-          />
-        </Field>
+        <input
+          autoFocus={mode.kind === "new"}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="What needs to happen?"
+          aria-label="Title"
+          className="w-full bg-transparent text-[19px] font-semibold tracking-[-0.02em] outline-none placeholder:font-medium placeholder:text-faint md:text-[18px]"
+        />
 
         <Segmented
           label="Status"
           value={status}
           onChange={setStatus}
-          options={STATUS_ORDER.map((s) => ({ value: s, label: STATUS_META[s].label }))}
+          options={STATUS_OPTIONS.map((o) => ({
+            value: o.value,
+            label: (
+              <>
+                <span className="hidden min-[380px]:inline-flex">
+                  <StatusRing status={o.value} size={13} />
+                </span>
+                {o.label}
+              </>
+            ),
+          }))}
         />
 
         {status === "delayed" && (
@@ -135,20 +156,23 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
           />
         )}
 
-        <div>
-          <span className="mb-1.5 block text-xs font-medium text-muted">Assignee</span>
-          <div className="flex flex-wrap gap-2">
-            <Chip active={assignee === null} onClick={() => setAssignee(null)}>
-              Unassigned
-            </Chip>
-            {profiles.map((p) => (
-              <Chip key={p.id} active={assignee === p.id} onClick={() => setAssignee(p.id)}>
-                <Avatar profile={p} />
-                {p.name}
-              </Chip>
-            ))}
-          </div>
-        </div>
+        <ChipSelect<string | null>
+          label="Assignee"
+          value={assignee}
+          onChange={setAssignee}
+          options={[
+            ...profiles.map((p) => ({
+              value: p.id as string | null,
+              label: (
+                <span className="flex items-center gap-1.5">
+                  <Initials profile={p} size="xs" />
+                  {p.name}
+                </span>
+              ),
+            })),
+            { value: null, label: "Unassigned" },
+          ]}
+        />
 
         <Segmented
           label="Priority"
@@ -157,35 +181,37 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
           options={[
             { value: "low", label: "Low" },
             { value: "medium", label: "Medium" },
-            { value: "high", label: "High" },
+            {
+              value: "high",
+              label: (
+                <>
+                  <span className="h-1.5 w-1.5 rounded-full bg-red" /> High
+                </>
+              ),
+            },
           ]}
         />
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Phase">
-            <select value={phase} onChange={(e) => setPhase(e.target.value)} className={inputCls}>
-              <option value="">No phase</option>
-              {phases.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-          </Field>
+        {phaseOptions.length > 0 && (
+          <ChipSelect<string | null>
+            label="Phase"
+            value={phase}
+            onChange={setPhase}
+            options={[
+              ...phaseOptions.map((p) => ({ value: p.id as string | null, label: p.title })),
+              { value: null, label: "No phase" },
+            ]}
+          />
+        )}
+
+        <div>
           <Field label="Due date">
             <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={inputCls} />
           </Field>
+          <DateChips value={due} onChange={setDue} />
         </div>
 
-        <label className="flex h-11 cursor-pointer items-center justify-between rounded-lg border border-line px-3">
-          <span className="text-sm">Pin to Today&apos;s Focus</span>
-          <input
-            type="checkbox"
-            checked={isToday}
-            onChange={(e) => setIsToday(e.target.checked)}
-            className="h-4 w-4 accent-[var(--fg)]"
-          />
-        </label>
+        <Toggle checked={isToday} onChange={setIsToday} label="Pin to Today" hint="Shows in Today's focus list" />
 
         <Field label="Notes">
           <textarea
@@ -198,8 +224,8 @@ export function TaskSheet({ mode, onClose }: { mode: Mode; onClose: () => void }
         </Field>
 
         {mode.kind === "edit" && mode.task.completed_at && (
-          <p className="text-xs text-muted">
-            Completed {new Date(mode.task.completed_at).toLocaleString()}
+          <p className="text-[12px] tabular-nums text-muted">
+            Completed {formatDay(dayOf(mode.task.completed_at))} at {formatTime(mode.task.completed_at)}
             {completedBy && ` by ${completedBy.name}`}
           </p>
         )}

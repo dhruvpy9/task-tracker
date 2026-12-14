@@ -1,22 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
 import type { PhaseStatus } from "@/types/db";
 import { useStore } from "@/lib/store";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button, Field, Segmented, inputCls, textareaCls } from "@/components/ui/fields";
+import { DateChips } from "@/components/tasks/DateChips";
 
 export function PhaseSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const { phases, tasks, createPhase, updatePhase, deletePhase } = useStore();
+  const { phases, createPhase, updatePhase } = useStore();
   const phase = id ? phases.find((p) => p.id === id) : undefined;
   const [title, setTitle] = useState(phase?.title ?? "");
   const [description, setDescription] = useState(phase?.description ?? "");
-  const [status, setStatus] = useState<PhaseStatus>(phase?.status ?? "upcoming");
+  const [status, setStatus] = useState<PhaseStatus>(phase?.status ?? (phases.some((p) => p.status === "active") ? "upcoming" : "active"));
   const [target, setTarget] = useState(phase?.target_date ?? "");
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const valid = title.trim().length > 0;
-  const taskCount = phase ? tasks.filter((t) => t.phase_id === phase.id).length : 0;
 
   const save = () => {
     if (!valid) return;
@@ -37,53 +35,31 @@ export function PhaseSheet({ id, onClose }: { id: string | null; onClose: () => 
       onOpenChange={(o) => !o && onClose()}
       title={phase ? "Edit phase" : "New phase"}
       footer={
-        <div className="flex items-center justify-between gap-2">
-          {phase ? (
-            confirmDelete ? (
-              <Button
-                variant="danger"
-                onClick={() => {
-                  void deletePhase(phase.id);
-                  onClose();
-                }}
-              >
-                Delete{taskCount ? ` (${taskCount} tasks unlinked)` : ""}
-              </Button>
-            ) : (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)} aria-label="Delete phase">
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            )
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button onClick={save} disabled={!valid}>
-              {phase ? "Save" : "Create phase"}
-            </Button>
-          </div>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={onClose} className="flex-1 md:ml-auto md:flex-none">
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={!valid} className="flex-[2] md:flex-none">
+            {phase ? "Save" : "Create phase"}
+          </Button>
         </div>
       }
     >
       <form
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           save();
         }}
       >
-        <Field label="Name">
-          <input
-            autoFocus={!phase}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Phase name"
-            className={inputCls}
-          />
-        </Field>
+        <input
+          autoFocus={!phase}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Phase name"
+          aria-label="Phase name"
+          className="w-full bg-transparent text-[19px] font-semibold tracking-[-0.02em] outline-none placeholder:font-medium placeholder:text-faint md:text-[18px]"
+        />
         <Segmented
           label="Status"
           value={status}
@@ -94,14 +70,18 @@ export function PhaseSheet({ id, onClose }: { id: string | null; onClose: () => 
             { value: "completed", label: "Completed" },
           ]}
         />
-        <Field label="Target date">
-          <input type="date" value={target} onChange={(e) => setTarget(e.target.value)} className={inputCls} />
-        </Field>
+        <div>
+          <Field label="Target date">
+            <input type="date" value={target} onChange={(e) => setTarget(e.target.value)} className={inputCls} />
+          </Field>
+          <DateChips value={target} onChange={setTarget} />
+        </div>
         <Field label="Description">
           <textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
+            placeholder="What does this phase deliver?"
             className={textareaCls}
           />
         </Field>

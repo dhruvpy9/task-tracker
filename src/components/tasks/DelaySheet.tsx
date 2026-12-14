@@ -27,15 +27,15 @@ export function DelaySheet({ id, onClose }: { id: string; onClose: () => void })
     <Sheet
       open
       onOpenChange={(o) => !o && onClose()}
-      title="Mark as delayed"
+      title={task?.status === "delayed" ? "Update delay" : "Mark as delayed"}
       description={task?.title}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={onClose} className="flex-1 md:flex-none">
             Cancel
           </Button>
-          <Button onClick={submit} disabled={!valid}>
-            Mark delayed
+          <Button onClick={submit} disabled={!valid} className="flex-[2] md:ml-auto md:flex-none">
+            {task?.status === "delayed" ? "Save" : "Mark delayed"}
           </Button>
         </div>
       }

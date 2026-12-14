@@ -94,11 +94,23 @@ delete from public.phases;
 commit;
 ```
 
+## Deployment notes
+
+- **Keep `cacheComponents` and `partialPrefetching` off** in `next.config.ts`.
+  - With them on, Vercel's routing has no fallback from a per-segment prefetch (`/tasks.segments/….segment.rsc`) to the route's `.rsc`.
+  - Client-side navigation could then land on Vercel's `404: NOT_FOUND`, while a full page load still worked.
+  - The app loads all its data in the browser, so it gains nothing from those features.
+- **The `(app)` layout must always render `{children}`.**
+  - Loading and error states live inside each page (`usePageGate`).
+  - Never swap the page out of the layout.
+- **Installable (PWA):** the app ships `manifest.webmanifest`, icons in `public/icons/`, and standalone display, so "Add to Home Screen" runs it like a native app.
+
 ## Keyboard (desktop)
 
 | Key | Action |
 | --- | --- |
 | `N` | New task (uses the current view's defaults) |
+| Right-click a status ring | Status menu (long-press on touch) |
 | `Esc` | Close the sheet or menu |
 | `⌘/Ctrl + Enter` | Save in a sheet |
 

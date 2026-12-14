@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, Calendar, ChevronRight, Pencil, Plus } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Calendar, ChevronDown, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Phase, Task } from "@/types/db";
 import { useStore } from "@/lib/store";
 import { useUI } from "@/lib/ui";
 import { formatDay, isOverdue } from "@/lib/dates";
 import { sortOpen } from "@/lib/selectors";
+import { PHASE_STATUS_LABEL } from "@/lib/status";
 import { cx } from "@/components/ui/primitives";
-import { TaskList } from "@/components/tasks/TaskRow";
-
-const iconBtn =
-  "flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent md:h-9 md:w-9";
+import { Menu, MenuItem, MenuSeparator } from "@/components/ui/Menu";
+import { Button } from "@/components/ui/fields";
+import { TaskRow } from "@/components/tasks/TaskRow";
 
 export function PhaseCard({
   phase,
@@ -22,6 +22,7 @@ export function PhaseCard({
   defaultOpen,
 }: {
   phase: Phase;
+  /** Tasks in this phase, already filtered by the person filter. */
   tasks: Task[];
   prevId?: string;
   nextId?: string;
@@ -29,101 +30,160 @@ export function PhaseCard({
   nextPhase?: Phase;
   defaultOpen?: boolean;
 }) {
-  const { swapPhases, moveOpenTasks, tasks: allTasks } = useStore();
+  const { swapPhases, moveOpenTasks, deletePhase, tasks: allTasks } = useStore();
   const { openPhase, openNewTask } = useUI();
   const [open, setOpen] = useState(!!defaultOpen);
-  const [confirmMove, setConfirmMove] = useState(false);
+  const [confirm, setConfirm] = useState<null | "move" | "delete">(null);
 
   const done = tasks.filter((t) => t.status === "completed").length;
   const total = tasks.length;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const openTasks = tasks.filter((t) => t.status !== "completed");
-  const sorted = [...openTasks.sort(sortOpen), ...tasks.filter((t) => t.status === "completed")];
+  const sorted = [
+    ...tasks.filter((t) => t.status !== "completed").sort(sortOpen),
+    ...tasks.filter((t) => t.status === "completed"),
+  ];
   // The move acts on every open task in the phase, regardless of the person filter.
   const movable = allTasks.filter((t) => t.phase_id === phase.id && t.status !== "completed").length;
+  const linked = allTasks.filter((t) => t.phase_id === phase.id).length;
   const late = phase.status !== "completed" && isOverdue(phase.target_date);
+  const isActive = phase.status === "active";
 
   return (
-    <article className="rounded-xl border border-line bg-card">
+    <article className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
       <div className="flex items-start gap-1 p-1.5">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-start gap-2 rounded-lg p-2 text-left hover:bg-subtle/60"
+          className="min-w-0 flex-1 rounded-xl p-3 text-left transition-colors active:bg-fill md:hover:bg-fill/60"
         >
-          <ChevronRight
-            className={cx("mt-0.5 h-4 w-4 shrink-0 text-muted transition-transform", open && "rotate-90")}
-          />
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-[15px] font-medium">{phase.title}</h3>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
-              {phase.target_date && (
-                <span className={cx("inline-flex items-center gap-1", late && "text-overdue")}>
-                  <Calendar className="h-3 w-3" />
-                  {formatDay(phase.target_date)}
-                </span>
-              )}
-              <span className="tabular-nums">
-                {done} / {total} tasks completed
-              </span>
-            </div>
-            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-subtle" aria-hidden>
-              <div className="h-full rounded-full bg-done-fg transition-[width]" style={{ width: `${pct}%` }} />
-            </div>
+          <div className="flex items-center gap-2">
+            {isActive && <span className="h-2 w-2 shrink-0 rounded-full bg-blue" aria-label="Active" />}
+            <h3 className="min-w-0 truncate text-[16px] font-semibold tracking-[-0.02em]">{phase.title}</h3>
+            <ChevronDown
+              className={cx("ml-auto h-4 w-4 shrink-0 text-faint transition-transform duration-300 ease-[var(--ease-ios)]", open && "rotate-180")}
+            />
           </div>
-        </button>
-        <div className="flex shrink-0 items-center">
-          <button type="button" className={iconBtn} disabled={!prevId} onClick={() => prevId && void swapPhases(phase.id, prevId)} aria-label="Move phase up">
-            <ArrowUp className="h-4 w-4" />
-          </button>
-          <button type="button" className={iconBtn} disabled={!nextId} onClick={() => nextId && void swapPhases(phase.id, nextId)} aria-label="Move phase down">
-            <ArrowDown className="h-4 w-4" />
-          </button>
-          <button type="button" className={iconBtn} onClick={() => openPhase(phase.id)} aria-label="Edit phase">
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
 
-      {open && (
-        <div className="border-t border-line p-3">
-          {phase.description && <p className="mb-3 px-1 text-sm text-muted">{phase.description}</p>}
-          {total > 0 ? (
-            <TaskList tasks={sorted} showPhase={false} />
-          ) : (
-            <p className="px-1 py-2 text-sm text-muted">No tasks in this phase yet.</p>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openNewTask({ phase_id: phase.id })}
-              className="flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm text-muted hover:bg-subtle hover:text-fg md:h-9"
-            >
-              <Plus className="h-4 w-4" /> Add task
-            </button>
-            {nextPhase && movable > 0 && (
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!confirmMove) return setConfirmMove(true);
-                  setConfirmMove(false);
-                  await moveOpenTasks(phase.id, nextPhase.id);
-                }}
-                onBlur={() => setConfirmMove(false)}
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[12px] text-muted">
+            {phase.target_date && (
+              <span
                 className={cx(
-                  "ml-auto flex h-11 items-center gap-1.5 rounded-lg border px-3 text-sm md:h-9",
-                  confirmMove ? "border-fg text-fg" : "border-line text-muted hover:text-fg",
+                  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums",
+                  late ? "bg-red/10 text-red" : "bg-fill",
                 )}
               >
-                {confirmMove ? "Confirm move" : `Move ${movable} open to`}
-                <ArrowRight className="h-3.5 w-3.5" />
-                <span className="max-w-40 truncate">{nextPhase.title}</span>
-              </button>
+                <Calendar className="h-3 w-3" />
+                {formatDay(phase.target_date)}
+              </span>
             )}
+            <span className="tabular-nums">
+              <span className="font-medium text-fg">{done}</span> / {total} tasks · {pct}%
+            </span>
+          </div>
+
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-fill-strong" aria-hidden>
+            <div
+              className={cx("h-full rounded-full transition-[width] duration-700 ease-[var(--ease-ios)]", pct === 100 ? "bg-green" : "bg-fg")}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </button>
+
+        <Menu
+          trigger={
+            <button
+              type="button"
+              aria-label={`Actions for ${phase.title}`}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90 hover:bg-fill hover:text-fg"
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" />
+            </button>
+          }
+        >
+          <div className="px-3 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-faint">
+            {PHASE_STATUS_LABEL[phase.status]} phase
+          </div>
+          <MenuItem icon={<Pencil className="h-4 w-4" />} onSelect={() => openPhase(phase.id)}>
+            Edit phase
+          </MenuItem>
+          <MenuItem icon={<Plus className="h-4 w-4" />} onSelect={() => openNewTask({ phase_id: phase.id })}>
+            Add task
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem icon={<ArrowUp className="h-4 w-4" />} disabled={!prevId} onSelect={() => prevId && void swapPhases(phase.id, prevId)}>
+            Move up
+          </MenuItem>
+          <MenuItem icon={<ArrowDown className="h-4 w-4" />} disabled={!nextId} onSelect={() => nextId && void swapPhases(phase.id, nextId)}>
+            Move down
+          </MenuItem>
+          {nextPhase && movable > 0 && (
+            <MenuItem icon={<ArrowRight className="h-4 w-4" />} onSelect={() => setConfirm("move")}>
+              Move {movable} open → {nextPhase.title}
+            </MenuItem>
+          )}
+          <MenuSeparator />
+          <MenuItem icon={<Trash2 className="h-4 w-4" />} danger onSelect={() => setConfirm("delete")}>
+            Delete phase
+          </MenuItem>
+        </Menu>
+      </div>
+
+      {confirm && (
+        <div className="anim-rise mx-3 mb-3 rounded-xl bg-fill p-3">
+          <p className="text-[13px] text-fg">
+            {confirm === "move"
+              ? `Move ${movable} open task${movable === 1 ? "" : "s"} to “${nextPhase?.title}”?`
+              : `Delete “${phase.title}”?${linked ? ` ${linked} task${linked === 1 ? "" : "s"} will be kept without a phase.` : ""}`}
+          </p>
+          <div className="mt-2.5 flex justify-end gap-2">
+            <Button variant="plain" onClick={() => setConfirm(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={confirm === "delete" ? "danger" : "primary"}
+              className={confirm === "delete" ? "bg-red/10" : ""}
+              onClick={() => {
+                if (confirm === "move" && nextPhase) void moveOpenTasks(phase.id, nextPhase.id);
+                if (confirm === "delete") void deletePhase(phase.id);
+                setConfirm(null);
+              }}
+            >
+              {confirm === "move" ? "Move tasks" : "Delete"}
+            </Button>
           </div>
         </div>
       )}
+
+      <div
+        className={cx(
+          "grid transition-[grid-template-rows] duration-300 ease-[var(--ease-ios)]",
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="border-t border-line">
+            {phase.description && <p className="px-4 pt-3 text-[13px] leading-5 text-muted">{phase.description}</p>}
+            {total > 0 ? (
+              <ul>
+                {sorted.map((t) => (
+                  <TaskRow key={t.id} task={t} showPhase={false} />
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-4 text-[13px] text-muted">No tasks in this phase yet.</p>
+            )}
+            <button
+              type="button"
+              onClick={() => openNewTask({ phase_id: phase.id })}
+              className="flex h-12 w-full items-center gap-3 border-t border-line px-4 text-[14px] text-muted transition-colors active:bg-fill hover:text-fg"
+            >
+              <Plus className="h-4 w-4" />
+              Add task to this phase
+            </button>
+          </div>
+        </div>
+      </div>
     </article>
   );
 }

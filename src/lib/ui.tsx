@@ -53,7 +53,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
-      if (sheet.kind !== "none") return;
+      if (sheet.kind !== "none" || document.querySelector('[role="dialog"]')) return;
       if (e.key === "n" || e.key === "N") {
         e.preventDefault();
         openNewTask();

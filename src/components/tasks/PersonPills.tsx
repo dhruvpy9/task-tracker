@@ -2,23 +2,24 @@
 
 import { useStore } from "@/lib/store";
 import { useUI } from "@/lib/ui";
-import { Avatar, Chip } from "@/components/ui/primitives";
+import { Initials, Pill, Rail } from "@/components/ui/primitives";
 
-export function PersonPills() {
+/** Person quick-switcher. Shared across views (the selection persists). */
+export function PersonPills({ className }: { className?: string }) {
   const { profiles } = useStore();
   const { person, setPerson } = useUI();
   if (profiles.length < 2) return null;
   return (
-    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
-      <Chip active={person === null} onClick={() => setPerson(null)}>
-        All
-      </Chip>
+    <Rail className={className}>
+      <Pill active={person === null} onClick={() => setPerson(null)}>
+        Everyone
+      </Pill>
       {profiles.map((p) => (
-        <Chip key={p.id} active={person === p.id} onClick={() => setPerson(person === p.id ? null : p.id)}>
-          <Avatar profile={p} />
+        <Pill key={p.id} active={person === p.id} onClick={() => setPerson(person === p.id ? null : p.id)}>
+          <Initials profile={p} size="xs" />
           {p.name}
-        </Chip>
+        </Pill>
       ))}
-    </div>
+    </Rail>
   );
 }
