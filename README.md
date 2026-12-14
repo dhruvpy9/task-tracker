@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tracker
 
-## Getting Started
+A private task and phase tracker for a team of 1–3 people. It is built with Next.js 16 (App Router), Tailwind v4 and Supabase (Postgres, Auth, Realtime, RLS).
 
-First, run the development server:
+Views: **Today**, **Pending**, **Phases** and **Completed**. Changes sync live between teammates.
+
+## Setup
+
+### 1. Supabase project
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. **Authentication → Sign In / Providers → Email:** turn **off** "Allow new users to sign up".
+3. **Authentication → Users → Add user:** create one user per teammate (email and password, auto-confirm).
+4. **SQL Editor:** run `supabase/migrations/20261214000000_schema.sql`.
+5. Run `supabase/seed.sql`. It contains no sample data, only the two team profiles:
+
+   | Email | Name |
+   | --- | --- |
+   | heisdhruv7@gmail.com | Dhruv |
+   | jadengomindes@gmail.com | Jaden Sir |
+
+   - A `profiles` row is what grants database access.
+   - The script is idempotent: emails without an auth user are skipped, and existing profiles are left untouched.
+
+The app starts empty. Create your first phase on the **Phases** tab and add tasks from there or from **Today**.
+
+To add a teammate later:
+
+1. Create their auth user.
+2. Add a line for them to `seed.sql` and re-run it.
+3. Add their email to `ALLOWED_EMAILS`.
+
+### 2. Environment
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | What it is |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API → anon/public key |
+| `ALLOWED_EMAILS` | Comma-separated emails allowed to sign in (server-only) |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 3. Run
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev
+```
 
-## Learn More
+### 4. Deploy (Vercel)
 
-To learn more about Next.js, take a look at the following resources:
+1. Import the repo into Vercel.
+2. Add the three env vars above.
+3. Deploy. No other configuration is needed.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How access is enforced
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Access is checked in two independent layers.
 
-## Deploy on Vercel
+1. **App layer:** `src/proxy.ts` (Next 16's name for middleware) runs on every request.
+   - It calls `supabase.auth.getUser()`, which is verified by Supabase Auth.
+   - Any session whose email is not in `ALLOWED_EMAILS` is signed out and sent to `/login`.
+   - The login server action applies the same check before signing in.
+2. **Database layer:** every RLS policy calls `is_team_member()`.
+   - This is a `SECURITY DEFINER` function that checks whether `auth.uid()` has a row in `profiles`.
+   - Only an admin can create profiles, so an account outside the team sees nothing, even with the anon key.
+   - `anon` has no table or RPC access at all.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Data rules (enforced in Postgres)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Delay reason:** a task can only be `delayed` with a non-blank `delay_reason`. The check constraint uses `char_length(btrim(...)) > 0`. In the UI, choosing **Delayed** always opens the "Why is this delayed?" sheet.
+- **Completion fields:** `completed_at` and `completed_by` are set by a trigger when a task is completed, and cleared when it is reopened. `completed_by` is only taken from `auth.uid()` when a user is signed in, so seed and SQL-editor inserts can set it explicitly.
+- **`updated_at`:** maintained by a trigger.
+- **Moving open tasks:** `move_open_tasks(from, to)` moves every unfinished task from one phase to another. It checks team membership, and `anon` cannot execute it.
+
+## View rules
+
+- **Today:**
+  - Unfinished tasks that are pinned (`is_today`) or due today, plus tasks completed today.
+  - Today is calculated in the viewer's local time zone.
+  - Pinned tasks completed on earlier days drop off.
+- **Needs attention:** tasks that are `delayed`, or past their due date and not completed.
+
+## Resetting data
+
+To wipe all tasks and phases but keep `profiles`, so access for the team stays intact, run this in the SQL Editor:
+
+```sql
+begin;
+delete from public.tasks;
+delete from public.phases;
+commit;
+```
+
+## Keyboard (desktop)
+
+| Key | Action |
+| --- | --- |
+| `N` | New task (uses the current view's defaults) |
+| `Esc` | Close the sheet or menu |
+| `⌘/Ctrl + Enter` | Save in a sheet |
+
+## Project layout
+
+```
+supabase/migrations/   schema, triggers, RLS, realtime
+supabase/seed.sql      team profiles (Dhruv, Jaden)
+src/proxy.ts           auth gate (getUser + ALLOWED_EMAILS)
+src/lib/store.tsx      data store: initial load, realtime, optimistic updates with rollback
+src/lib/ui.tsx         sheet state, person filter, N shortcut
+src/app/(app)/         Today, Pending (/tasks), Phases, Completed
+src/components/        shell, tasks, phases, ui primitives
+```

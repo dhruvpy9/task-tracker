@@ -1,26 +1,133 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------- tokens */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #fafafa;
+  --card: #ffffff;
+  --border: #e4e4e7;
+  --fg: #18181b;
+  --muted: #71717a;
+  --subtle: #f4f4f5;
+  --ring: #a1a1aa;
+
+  --pending-bg: #f4f4f5;
+  --pending-fg: #52525b;
+  --progress-bg: #eff6ff;
+  --progress-fg: #1d4ed8;
+  --delayed-bg: #fffbeb;
+  --delayed-fg: #b45309;
+  --delayed-border: #fde68a;
+  --overdue-fg: #b91c1c;
+  --done-bg: #ecfdf5;
+  --done-fg: #047857;
+}
+
+.dark {
+  --canvas: #09090b;
+  --card: #111113;
+  --border: #27272a;
+  --fg: #fafafa;
+  --muted: #a1a1aa;
+  --subtle: #18181b;
+  --ring: #52525b;
+
+  --pending-bg: #27272a;
+  --pending-fg: #d4d4d8;
+  --progress-bg: #172554;
+  --progress-fg: #93c5fd;
+  --delayed-bg: #2a1d07;
+  --delayed-fg: #fbbf24;
+  --delayed-border: #78350f;
+  --overdue-fg: #f87171;
+  --done-bg: #052e22;
+  --done-fg: #6ee7b7;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-line: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-ring: var(--ring);
+
+  --color-pending-bg: var(--pending-bg);
+  --color-pending-fg: var(--pending-fg);
+  --color-progress-bg: var(--progress-bg);
+  --color-progress-fg: var(--progress-fg);
+  --color-delayed-bg: var(--delayed-bg);
+  --color-delayed-fg: var(--delayed-fg);
+  --color-delayed-line: var(--delayed-border);
+  --color-overdue: var(--overdue-fg);
+  --color-done-bg: var(--done-bg);
+  --color-done-fg: var(--done-fg);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--canvas);
+  color: var(--fg);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- sheet motion */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes sheet-down {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+@keyframes sheet-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes sheet-out-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.sheet-overlay[data-state="open"] { animation: fade-in 180ms ease-out; }
+.sheet-overlay[data-state="closed"] { animation: fade-out 150ms ease-in; }
+
+.sheet-content[data-state="open"] { animation: sheet-up 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+.sheet-content[data-state="closed"] { animation: sheet-down 180ms ease-in; }
+
+@media (min-width: 768px) {
+  .sheet-content[data-state="open"] { animation: sheet-in-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .sheet-content[data-state="closed"] { animation: sheet-out-right 160ms ease-in; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-overlay, .sheet-content { animation: none !important; }
+}
+
+/* Safe-area helper for the mobile bottom nav */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
